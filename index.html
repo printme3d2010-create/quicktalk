@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <title>QuickTalk</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+    
+    <style>
+        :root {
+            --tg-bg: #17212b;
+            --tg-surface: #242f3d;
+            --tg-primary: #2f6ea5;
+            --tg-accent: #3e88f7;
+            --tg-text: #ffffff;
+            --tg-text-secondary: #8e98a3;
+            --tg-my-message: #2b5278;
+            --tg-their-message: #182533;
+            --tg-online: #4caf50;
+            --tg-divider: #1c2c3b;
+            --tg-danger: #e53935;
+            --tg-warning: #ffa726;
+            --tg-input-bg: #242f3d;
+            --tg-hover: #2b3a4a;
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            background: var(--tg-bg);
+            color: var(--tg-text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            max-width: 500px;
+            margin: 0 auto;
+            position: relative;
+            font-size: 15px;
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--tg-text-secondary);
+            border-radius: 2px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes messageIn {
+            from { transform: scale(0.95); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        #loginScreen {
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            background: var(--tg-bg);
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 320px;
+        }
+
+        .login-logo {
+            width: 120px;
+            height: 120px;
+            background: var(--tg-accent);
+            border-radius: 50%;
+            margin: 0 auto 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 60px;
+        }
+
+        .login-title {
+            text-align: center;
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 16px;
+        }
+
+        .input-label {
+            color: var(--tg-text-secondary);
+            font-size: 13px;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .tg-input {
+            width: 100%;
+            padding: 12px 16px;
+            background: var(--tg-input-bg);
+            border: 1px solid var(--tg-divider);
+            border-radius: 12px;
+            color: var(--tg-text);
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .tg-input:focus {
+            border-color: var(--tg-accent);
+        }
+
+        .tg-btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--tg-accent);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .tg-btn:active {
+            opacity: 0.8;
+        }
+
+        .toggle-auth {
+            text-align: center;
+            margin-top: 16px;
+            color: var(--tg-accent);
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .error-message {
+            color: var(--tg-danger);
+            font-size: 13px;
+            margin-top: 8px;
+            display: none;
+        }
+
+        .chat-header-bar {
+            background: var(--tg-surface);
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-height: 56px;
+            border-bottom: 1px solid var(--tg-divider);
+        }
+
+        .back-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: transparent;
+            border: none;
+            color: var(--tg-text);
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .avatar-sm {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex-shrink: 0;
+            background: var(--tg-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .avatar-sm img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .chat-header-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .chat-header-name {
+            font-weight: 600;
+            font-size: 16px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .online-status {
+            font-size: 12px;
+            color: var(--tg-online);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 4px;
+        }
+
+        .icon-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: transparent;
+            border: none;
+            color: var(--tg-text);
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .main-header {
+            background: var(--tg-surface);
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--tg-divider);
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .search-container {
+            padding: 8px 16px;
+            background: var(--tg-surface);
+            border-bottom: 1px solid var(--tg-divider);
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 10px 16px;
+            background: var(--tg-input-bg);
+            border: none;
+            border-radius: 20px;
+            color: var(--tg-text);
+            font-size: 14px;
+            outline: none;
+        }
+
+        .contacts-list, .chat-list, .settings-list {
+            flex: 1;
+            overflow-y: auto;
+            background: var(--tg-bg);
+        }
+
+        .contact-item, .chat-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 16px;
+            cursor: pointer;
+            transition: background 0.15s;
+            gap: 12px;
+        }
+
+        .avatar-lg {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex-shrink: 0;
+            background: var(--tg-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            font-weight: 600;
+        }
+
+        .avatar-lg img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .contact-info, .chat-info {
+            flex: 1;
+            min-width: 0;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--tg-divider);
+        }
+
+        .contact-name, .chat-name {
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .chat-preview {
+            color: var(--tg-text-secondary);
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .chat-meta {
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .chat-time {
+            font-size: 11px;
+            color: var(--tg-text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .unread-badge {
+            background: var(--tg-accent);
+            color: white;
+            font-size: 11px;
+            min-width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 6px;
+            font-weight: 600;
+        }
+
+        .contact-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .contact-action-btn {
+            padding: 6px 12px;
+            border-radius: 15px;
+            border: 1px solid var(--tg-accent);
+            background: transparent;
+            color: var(--tg-accent);
+            font-size: 12px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .contact-action-btn.delete {
+            border-color: var(--tg-danger);
+            color: var(--tg-danger);
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            background: var(--tg-bg);
+        }
+
+        .message-bubble {
+            max-width: 75%;
+            padding: 8px 12px;
+            border-radius: 12px;
+            word-wrap: break-word;
+            font-size: 15px;
+            line-height: 1.4;
+            position: relative;
+            animation: messageIn 0.2s ease;
+        }
+
+        .my-message {
+            align-self: flex-end;
+            background: var(--tg-my-message);
+            border-bottom-right-radius: 4px;
+        }
+
+        .their-message {
+            align-self: flex-start;
+            background: var(--tg-their-message);
+            border-bottom-left-radius: 4px;
+        }
+
+        .message-time {
+            font-size: 11px;
+            color: var(--tg-text-secondary);
+            margin-top: 2px;
+            text-align: right;
+        }
+
+        .date-divider {
+            text-align: center;
+            margin: 16px 0;
+            color: var(--tg-text-secondary);
+            font-size: 13px;
+            background: var(--tg-bg);
+            padding: 4px 12px;
+            border-radius: 10px;
+            align-self: center;
+        }
+
+        .input-area {
+            background: var(--tg-surface);
+            padding: 8px 12px;
+            padding-bottom: calc(8px + var(--safe-bottom));
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            border-top: 1px solid var(--tg-divider);
+        }
+
+        .message-input {
+            flex: 1;
+            padding: 10px 16px;
+            background: var(--tg-input-bg);
+            border: none;
+            border-radius: 20px;
+            color: var(--tg-text);
+            font-size: 15px;
+            outline: none;
+            max-height: 120px;
+            resize: none;
+        }
+
+        .send-btn {
+            width: 40px;
+            height: 40px;
+            background: var(--tg-accent);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .send-btn:active {
+            transform: scale(0.9);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.6);
+            display: flex;
+            align-items: flex-end;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: var(--tg-surface);
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            border-radius: 20px 20px 0 0;
+            padding: 20px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: var(--tg-text);
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        .settings-section {
+            padding: 16px;
+        }
+
+        .settings-section-title {
+            color: var(--tg-text-secondary);
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+        }
+
+        .setting-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 0;
+            border-bottom: 1px solid var(--tg-divider);
+            cursor: pointer;
+        }
+
+        .setting-label {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .setting-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .setting-value {
+            color: var(--tg-text-secondary);
+            font-size: 14px;
+        }
+
+        .toggle-switch {
+            width: 48px;
+            height: 28px;
+            background: var(--tg-text-secondary);
+            border-radius: 14px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .toggle-switch.active {
+            background: var(--tg-accent);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.2s;
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(20px);
+        }
+
+        .logout-btn {
+            width: calc(100% - 32px);
+            margin: 20px 16px;
+            padding: 14px;
+            background: var(--tg-danger);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .profile-header {
+            text-align: center;
+            padding: 30px 20px;
+            background: var(--tg-surface);
+        }
+
+        .avatar-xl {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            margin: 0 auto 16px;
+            overflow: hidden;
+            background: var(--tg-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .avatar-xl img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .avatar-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.5);
+            padding: 4px;
+            font-size: 11px;
+            color: white;
+        }
+
+        .profile-name {
+            font-size: 22px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .profile-email {
+            color: var(--tg-text-secondary);
+        }
+
+        .bottom-nav {
+            background: var(--tg-surface);
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 0;
+            padding-bottom: calc(8px + var(--safe-bottom));
+            border-top: 1px solid var(--tg-divider);
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            font-size: 10px;
+            color: var(--tg-text-secondary);
+            cursor: pointer;
+            padding: 4px 12px;
+            border-radius: 12px;
+        }
+
+        .nav-item.active {
+            color: var(--tg-accent);
+        }
+
+        .nav-icon {
+            font-size: 22px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--tg-surface);
+            color: var(--tg-text);
+            padding: 12px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            z-index: 200;
+            animation: fadeIn 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Экран логина -->
+    <div id="loginScreen" class="screen active">
+        <div class="login-container">
+            <div class="login-logo">⚡</div>
+            <div class="login-title" id="loginTitle">Войти в QuickTalk</div>
+            
+            <div class="input-group">
+                <label class="input-label">Email</label>
+                <input type="email" class="tg-input" id="emailInput" placeholder="your@email.com">
+            </div>
+            
+            <div class="input-group">
+                <label class="input-label">Пароль</label>
+                <input type="password" class="tg-input" id="passwordInput" placeholder="••••••••">
+            </div>
+            
+            <div class="input-group hidden" id="usernameGroup">
+                <label class="input-label">Имя пользователя</label>
+                <input type="text" class="tg-input" id="usernameInput" placeholder="Ваше имя">
+            </div>
+            
+            <div class="error-message" id="loginError"></div>
+            
+            <button class="tg-btn" id="authBtn" onclick="handleAuth()">Войти</button>
+            <div class="toggle-auth" onclick="toggleAuthMode()">
+                <span id="toggleText">Нет аккаунта? Зарегистрироваться</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Главный экран -->
+    <div id="mainScreen" class="screen">
+        <div class="main-header">
+            <button class="icon-btn" onclick="showSettings()">☰</button>
+            <span class="header-title">⚡ QuickTalk</span>
+            <button class="icon-btn" onclick="showAddContact()">+</button>
+        </div>
+        
+        <div class="search-container">
+            <input type="text" class="search-input" id="chatSearch" placeholder="🔍 Поиск чатов..." oninput="filterChats()">
+        </div>
+        
+        <div class="chat-list" id="chatList"></div>
+        
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="switchTab('chats', this)">
+                <span class="nav-icon">💬</span>
+                <span>Чаты</span>
+            </div>
+            <div class="nav-item" onclick="switchTab('contacts', this)">
+                <span class="nav-icon">👥</span>
+                <span>Контакты</span>
+            </div>
+            <div class="nav-item" onclick="switchTab('settings', this)">
+                <span class="nav-icon">⚙️</span>
+                <span>Настройки</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Экран контактов -->
+    <div id="contactsScreen" class="screen">
+        <div class="chat-header-bar">
+            <button class="back-btn" onclick="showMainScreen()">←</button>
+            <span style="font-weight:600;font-size:18px;">Контакты</span>
+            <button class="icon-btn" onclick="showAddContact()" style="margin-left:auto;">＋</button>
+        </div>
+        <div class="search-container">
+            <input type="text" class="search-input" id="contactSearch" placeholder="Поиск контактов..." oninput="filterContacts()">
+        </div>
+        <div class="contacts-list" id="contactsList"></div>
+    </div>
+
+    <!-- Чат -->
+    <div id="chatScreen" class="screen">
+        <div class="chat-header-bar">
+            <button class="back-btn" onclick="closeChat()">←</button>
+            <div class="avatar-sm" id="chatAvatar">
+                <span id="chatAvatarText"></span>
+                <img id="chatAvatarImg" style="display:none;">
+            </div>
+            <div class="chat-header-info">
+                <div class="chat-header-name" id="chatNameDisplay"></div>
+                <div class="online-status" id="onlineStatus">в сети</div>
+            </div>
+            <div class="header-actions">
+                <button class="icon-btn" onclick="showContactInfo()">⋮</button>
+            </div>
+        </div>
+        <div class="messages-container" id="messagesContainer"></div>
+        <div class="input-area">
+            <button class="icon-btn">📎</button>
+            <textarea class="message-input" id="messageInput" placeholder="Сообщение..." rows="1" onkeypress="handleMessageKey(event)"></textarea>
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+        </div>
+    </div>
+
+    <!-- Экран настроек -->
+    <div id="settingsScreen" class="screen">
+        <div class="chat-header-bar">
+            <button class="back-btn" onclick="showMainScreen()">←</button>
+            <span style="font-weight:600;font-size:18px;">Настройки</span>
+        </div>
+        
+        <div class="profile-header" onclick="changeAvatar()">
+            <div class="avatar-xl" id="profileAvatar">
+                <span id="profileAvatarText">👤</span>
+                <img id="profileAvatarImg" style="display:none;">
+                <div class="avatar-overlay">Изменить</div>
+            </div>
+            <div class="profile-name" id="profileName"></div>
+            <div class="profile-email" id="profileEmail"></div>
+        </div>
+        
+        <div class="settings-list">
+            <div class="settings-section">
+                <div class="settings-section-title">Уведомления</div>
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <span class="setting-icon" style="background:#ffa726;">🔔</span>
+                        <span>Уведомления</span>
+                    </div>
+                    <div class="toggle-switch active" id="notificationsToggle" onclick="toggleNotifications()"></div>
+                </div>
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <span class="setting-icon" style="background:#66bb6a;">🔇</span>
+                        <span>Звук</span>
+                    </div>
+                    <div class="toggle-switch active" id="soundToggle" onclick="toggleSound()"></div>
+                </div>
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <span class="setting-icon" style="background:#42a5f5;">📳</span>
+                        <span>Вибрация</span>
+                    </div>
+                    <div class="toggle-switch" id="vibrationToggle" onclick="toggleVibration()"></div>
+                </div>
+            </div>
+            
+            <div class="settings-section">
+                <div class="settings-section-title">Аккаунт</div>
+                <div class="setting-item" onclick="changeUsername()">
+                    <div class="setting-label">
+                        <span class="setting-icon" style="background:#ab47bc;">✏️</span>
+                        <span>Изменить имя</span>
+                    </div>
+                    <span class="setting-value" id="currentUsername"></span>
+                </div>
+                <div class="setting-item" onclick="changeAvatar()">
+                    <div class="setting-label">
+                        <span class="setting-icon" style="background:#ef5350;">📷</span>
+                        <span>Фото профиля</span>
+                    </div>
+                    <span class="setting-value">→</span>
+                </div>
+            </div>
+            
+            <button class="logout-btn" onclick="logout()">🚪 Выйти</button>
+        </div>
+    </div>
+
+    <!-- Модалка добавления контакта -->
+    <div id="addContactModal" class="modal-overlay hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title">Добавить контакт</span>
+                <button class="modal-close" onclick="document.getElementById('addContactModal').classList.add('hidden')">✕</button>
+            </div>
+            <div class="input-group">
+                <label class="input-label">Email пользователя</label>
+                <input type="email" class="tg-input" id="newContactEmail" placeholder="friend@email.com">
+            </div>
+            <div class="error-message" id="addContactError"></div>
+            <button class="tg-btn" onclick="addContact()" style="margin-top:16px;">Добавить</button>
+        </div>
+    </div>
+
+    <!-- Скрытый инпут для загрузки аватара -->
+    <input type="file" id="avatarInput" accept="image/*" style="display:none;" onchange="uploadAvatar(this.files[0])">
+
+    <script>
+        // Firebase конфигурация
+        const firebaseConfig = {
+            apiKey: "AIzaSyBTgdFzG-iq9ZIHXpMfTF9MVPGcmWlzAUQ",
+            authDomain: "quicktalk-3a01a.firebaseapp.com",
+            databaseURL: "https://quicktalk-3a01a-default-rtdb.firebaseio.com",
+            projectId: "quicktalk-3a01a",
+            storageBucket: "quicktalk-3a01a.firebasestorage.app",
+            messagingSenderId: "612402558507",
+            appId: "1:612402558507:web:c5e71ca809da5b042cdc6e",
+            measurementId: "G-H4GTPE4JKE"
+        };
+
+        // Инициализация Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+        const storage = firebase.storage();
+
+        let currentUser = null;
+        let currentChatId = null;
+        let currentChatUser = null;
+        let allContacts = [];
+        let allChats = [];
+        let isLoginMode = true;
+        let notificationsEnabled = true;
+        let soundEnabled = true;
+        let vibrationEnabled = false;
+        let messagesListeners = {};
+
+        function toggleAuthMode() {
+            isLoginMode = !isLoginMode;
+            document.getElementById('loginTitle').textContent = isLoginMode ? 'Войти в QuickTalk' : 'Регистрация';
+            document.getElementById('authBtn').textContent = isLoginMode ? 'Войти' : 'Зарегистрироваться';
+            document.getElementById('toggleText').textContent = isLoginMode ? 'Нет аккаунта? Зарегистрироваться' : 'Есть аккаунт? Войти';
+            document.getElementById('usernameGroup').classList.toggle('hidden', isLoginMode);
+            document.getElementById('loginError').style.display = 'none';
+        }
+
+        async function handleAuth() {
+            const email = document.getElementById('emailInput').value.trim();
+            const password = document.getElementById('passwordInput').value.trim();
+            const username = document.getElementById('usernameInput').value.trim();
+            const errorDiv = document.getElementById('loginError');
+
+            errorDiv.style.display = 'none';
+
+            if (!email || !password) {
+                showError(errorDiv, 'Заполните все поля');
+                return;
+            }
+
+            try {
+                if (isLoginMode) {
+                    await auth.signInWithEmailAndPassword(email, password);
+                } else {
+                    if (!username) {
+                        showError(errorDiv, 'Введите имя пользователя');
+                        return;
+                    }
+                    const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                    await db.ref('users/' + userCredential.user.uid).set({
+                        username: username,
+                        email: email,
+                        avatar: '',
+                        online: true,
+                        lastSeen: firebase.database.ServerValue.TIMESTAMP
+                    });
+                }
+            } catch (error) {
+                showError(errorDiv, getRussianError(error.code));
+            }
+        }
+
+        function showError(element, message) {
+            element.textContent = message;
+            element.style.display = 'block';
+            setTimeout(() => element.style.display = 'none', 4000);
+        }
+
+        function getRussianError(code) {
+            const errors = {
+                'auth/user-not-found': 'Пользователь не найден',
+                'auth/wrong-password': 'Неверный пароль',
+                'auth/email-already-in-use': 'Email уже используется',
+                'auth/weak-password': 'Пароль должен быть минимум 6 символов',
+                'auth/invalid-email': 'Неверный формат email',
+                'auth/too-many-requests': 'Слишком много попыток'
+            };
+            return errors[code] || 'Ошибка. Попробуйте снова';
+        }
+
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                currentUser = user;
+                document.getElementById('loginScreen').classList.remove('active');
+                document.getElementById('mainScreen').classList.add('active');
+                document.getElementById('profileEmail').textContent = user.email;
+                
+                await db.ref('users/' + user.uid + '/online').set(true);
+                db.ref('users/' + user.uid).onDisconnect().update({ online: false, lastSeen: firebase.database.ServerValue.TIMESTAMP });
+                
+                loadUserData();
+                loadContacts();
+                loadChats();
+            } else {
+                currentUser = null;
+                document.getElementById('loginScreen').classList.add('active');
+                document.getElementById('mainScreen').classList.remove('active');
+                document.getElementById('chatScreen').classList.remove('active');
+                document.getElementById('settingsScreen').classList.remove('active');
+                document.getElementById('contactsScreen').classList.remove('active');
+                Object.values(messagesListeners).forEach(ref => ref.off());
+                messagesListeners = {};
+            }
+        });
+
+        async function loadUserData() {
+            const snapshot = await db.ref('users/' + currentUser.uid).once('value');
+            const userData = snapshot.val() || {};
+            document.getElementById('profileName').textContent = userData.username || 'Пользователь';
+            document.getElementById('currentUsername').textContent = userData.username || 'Не задано';
+            document.getElementById('profileAvatarText').textContent = (userData.username || 'П')[0].toUpperCase();
+            
+            if (userData.avatar) {
+                document.getElementById('profileAvatarText').style.display = 'none';
+                document.getElementById('profileAvatarImg').style.display = 'block';
+                document.getElementById('profileAvatarImg').src = userData.avatar;
+            }
+        }
+
+        async function loadContacts() {
+            const snapshot = await db.ref('users/' + currentUser.uid + '/contacts').once('value');
+            const contactIds = snapshot.val() || {};
+            
+            allContacts = [];
+            for (let contactId of Object.keys(contactIds)) {
+                const userSnap = await db.ref('users/' + contactId).once('value');
+                const userData = userSnap.val();
+                if (userData) {
+                    allContacts.push({
+                        uid: contactId,
+                        username: userData.username,
+                        email: userData.email,
+                        avatar: userData.avatar || '',
+                        online: userData.online || false
+                    });
+                }
+            }
+            renderContacts();
+        }
+
+        function renderContacts(filter = '') {
+            const container = document.getElementById('contactsList');
+            const filtered = allContacts.filter(c => 
+                c.username.toLowerCase().includes(filter.toLowerCase()) ||
+                c.email.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--tg-text-secondary);">Контакты не найдены</div>';
+                return;
+            }
+
+            container.innerHTML = filtered.map(contact => `
+                <div class="contact-item">
+                    <div class="avatar-lg" style="background:${stringToColor(contact.username)};">
+                        ${contact.avatar ? `<img src="${contact.avatar}" onerror="this.parentElement.innerHTML='${contact.username[0].toUpperCase()}'">` : contact.username[0].toUpperCase()}
+                        ${contact.online ? '<div style="position:absolute;bottom:2px;right:2px;width:12px;height:12px;background:#4caf50;border-radius:50%;border:2px solid var(--tg-bg);"></div>' : ''}
+                    </div>
+                    <div class="contact-info">
+                        <div class="contact-name">${contact.username}</div>
+                        <div class="chat-preview">${contact.email}</div>
+                    </div>
+                    <div class="contact-actions">
+                        <button class="contact-action-btn" onclick="openChatWithUser('${contact.uid}')">💬</button>
+                        <button class="contact-action-btn delete" onclick="deleteContact('${contact.uid}')">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterContacts() {
+            renderContacts(document.getElementById('contactSearch').value);
+        }
+
+        async function addContact() {
+            const email = document.getElementById('newContactEmail').value.trim();
+            const errorDiv = document.getElementById('addContactError');
+            
+            if (!email) {
+                showError(errorDiv, 'Введите email');
+                return;
+            }
+
+            try {
+                const snapshot = await db.ref('users').orderByChild('email').equalTo(email).once('value');
+                const users = snapshot.val();
+                
+                if (!users) {
+                    showError(errorDiv, 'Пользователь не найден');
+                    return;
+                }
+                
+                const contactId = Object.keys(users)[0];
+                if (contactId === currentUser.uid) {
+                    showError(errorDiv, 'Нельзя добавить себя');
+                    return;
+                }
+
+                await db.ref('users/' + currentUser.uid + '/contacts/' + contactId).set(true);
+                document.getElementById('addContactModal').classList.add('hidden');
+                document.getElementById('newContactEmail').value = '';
+                showToast('Контакт добавлен!');
+                loadContacts();
+            } catch (error) {
+                showError(errorDiv, 'Ошибка при добавлении');
+            }
+        }
+
+        async function deleteContact(contactId) {
+            if (confirm('Удалить контакт?')) {
+                await db.ref('users/' + currentUser.uid + '/contacts/' + contactId).remove();
+                const chatId1 = currentUser.uid + '_' + contactId;
+                const chatId2 = contactId + '_' + currentUser.uid;
+                await db.ref('chats/' + chatId1).remove();
+                await db.ref('chats/' + chatId2).remove();
+                showToast('Контакт удален');
+                loadContacts();
+                loadChats();
+            }
+        }
+
+        function showAddContact() {
+            document.getElementById('addContactModal').classList.remove('hidden');
+            document.getElementById('addContactError').style.display = 'none';
+        }
+
+        async function loadChats() {
+            const snapshot = await db.ref('chats').once('value');
+            const allChatsData = snapshot.val() || {};
+            
+            allChats = [];
+            for (let chatId of Object.keys(allChatsData)) {
+                if (chatId.includes(currentUser.uid)) {
+                    const otherUserId = chatId.replace(currentUser.uid + '_', '').replace('_' + currentUser.uid, '');
+                    const userSnap = await db.ref('users/' + otherUserId).once('value');
+                    const userData = userSnap.val();
+                    
+                    if (userData) {
+                        const messages = Object.values(allChatsData[chatId].messages || {});
+                        const lastMessage = messages[messages.length - 1];
+                        
+                        allChats.push({
+                            chatId: chatId,
+                            otherUserId: otherUserId,
+                            username: userData.username,
+                            avatar: userData.avatar || '',
+                            online: userData.online || false,
+                            lastMessage: lastMessage ? lastMessage.text : '',
+                            lastTime: lastMessage ? lastMessage.timestamp : 0,
+                            unread: 0
+                        });
+                    }
+                }
+            }
+            
+            allChats.sort((a, b) => b.lastTime - a.lastTime);
+            renderChats();
+        }
+
+        function renderChats(filter = '') {
+            const container = document.getElementById('chatList');
+            const filtered = allChats.filter(c => 
+                c.username.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--tg-text-secondary);">Нет чатов. Добавьте контакты!</div>';
+                return;
+            }
+
+            container.innerHTML = filtered.map(chat => `
+                <div class="chat-item" onclick="openChatWithUser('${chat.otherUserId}')">
+                    <div class="avatar-lg" style="background:${stringToColor(chat.username)};position:relative;">
+                        ${chat.avatar ? `<img src="${chat.avatar}" onerror="this.parentElement.innerHTML='${chat.username[0].toUpperCase()}'">` : chat.username[0].toUpperCase()}
+                        ${chat.online ? '<div style="position:absolute;bottom:2px;right:2px;width:12px;height:12px;background:#4caf50;border-radius:50%;border:2px solid var(--tg-bg);"></div>' : ''}
+                    </div>
+                    <div class="chat-info">
+                        <div class="chat-name">${chat.username}</div>
+                        <div class="chat-preview">${chat.lastMessage}</div>
+                    </div>
+                    <div class="chat-meta">
+                        <div class="chat-time">${formatTime(chat.lastTime)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterChats() {
+            renderChats(document.getElementById('chatSearch').value);
+        }
+
+        async function openChatWithUser(otherUserId) {
+            currentChatUser = otherUserId;
+            currentChatId = [currentUser.uid, otherUserId].sort().join('_');
+            
+            const userSnap = await db.ref('users/' + otherUserId).once('value');
+            const userData = userSnap.val();
+            
+            if (!userData) return;
+            
+            document.getElementById('chatNameDisplay').textContent = userData.username;
+            document.getElementById('onlineStatus').textContent = userData.online ? 'в сети' : 'был(а) недавно';
+            
+            const avatarText = document.getElementById('chatAvatarText');
+            const avatarImg = document.getElementById('chatAvatarImg');
+            
+            if (userData.avatar) {
+                avatarText.style.display = 'none';
+                avatarImg.style.display = 'block';
+                avatarImg.src = userData.avatar;
+            } else {
+                avatarImg.style.display = 'none';
+                avatarText.style.display = 'block';
+                avatarText.textContent = userData.username[0].toUpperCase();
+            }
+            
+            document.getElementById('mainScreen').classList.remove('active');
+            document.getElementById('chatScreen').classList.add('active');
+            
+            loadMessages();
+            document.getElementById('messageInput').focus();
+            
+            db.ref('users/' + otherUserId).on('value', (snap) => {
+                const data = snap.val();
+                if (data && currentChatUser === otherUserId) {
+                    document.getElementById('onlineStatus').textContent = data.online ? 'в сети' : 'был(а) недавно';
+                }
+            });
+        }
+
+        function closeChat() {
+            document.getElementById('chatScreen').classList.remove('active');
+            document.getElementById('mainScreen').classList.add('active');
+            currentChatId = null;
+            currentChatUser = null;
+            loadChats();
+        }
+
+        function loadMessages() {
+            if (!currentChatId) return;
+            
+            const messagesRef = db.ref('chats/' + currentChatId + '/messages');
+            
+            if (messagesListeners[currentChatId]) {
+                messagesListeners[currentChatId].off();
+            }
+            
+            messagesListeners[currentChatId] = messagesRef;
+            
+            messagesRef.on('value', (snapshot) => {
+                const messages = snapshot.val();
+                renderMessages(messages);
+            });
+        }
+
+        function renderMessages(messages) {
+            const container = document.getElementById('messagesContainer');
+            if (!messages) {
+                container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--tg-text-secondary);">Начните общение!</div>';
+                return;
+            }
+            
+            const messagesArray = Object.entries(messages)
+                .map(([id, msg]) => ({ id, ...msg }))
+                .sort((a, b) => a.timestamp - b.timestamp);
+            
+            let html = '';
+            let lastDate = '';
+            
+            messagesArray.forEach(msg => {
+                const msgDate = new Date(msg.timestamp).toLocaleDateString('ru-RU');
+                if (msgDate !== lastDate) {
+                    html += `<div class="date-divider">${msgDate}</div>`;
+                    lastDate = msgDate;
+                }
+                
+                const isMine = msg.senderId === currentUser.uid;
+                html += `
+                    <div class="message-bubble ${isMine ? 'my-message' : 'their-message'}">
+                        ${escapeHtml(msg.text)}
+                        <div class="message-time">${formatTime(msg.timestamp)}</div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const text = input.value.trim();
+            
+            if (!text || !currentChatId) return;
+            
+            const message = {
+                senderId: currentUser.uid,
+                text: text,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+            
+            try {
+                await db.ref('chats/' + currentChatId + '/messages').push(message);
+                input.value = '';
+                
+                if (notificationsEnabled && Notification.permission === 'granted') {
+                    new Notification('QuickTalk', { body: text });
+                }
+                
+                if (vibrationEnabled && navigator.vibrate) {
+                    navigator.vibrate(50);
+                }
+            } catch (error) {
+                showToast('Ошибка отправки');
+            }
+        }
+
+        function handleMessageKey(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        function showSettings() {
+            document.getElementById('mainScreen').classList.remove('active');
+            document.getElementById('settingsScreen').classList.add('active');
+            loadUserData();
+        }
+
+        function showMainScreen() {
+            document.getElementById('settingsScreen').classList.remove('active');
+            document.getElementById('contactsScreen').classList.remove('active');
+            document.getElementById('chatScreen').classList.remove('active');
+            document.getElementById('mainScreen').classList.add('active');
+            loadChats();
+        }
+
+        function switchTab(tab, element) {
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            element.classList.add('active');
+            
+            if (tab === 'contacts') {
+                document.getElementById('mainScreen').classList.remove('active');
+                document.getElementById('contactsScreen').classList.add('active');
+                loadContacts();
+            } else if (tab === 'settings') {
+                showSettings();
+            } else {
+                showMainScreen();
+            }
+        }
+
+        async function changeUsername() {
+            const newName = prompt('Введите новое имя:', document.getElementById('currentUsername').textContent);
+            if (newName && newName.trim()) {
+                await db.ref('users/' + currentUser.uid + '/username').set(newName.trim());
+                showToast('Имя обновлено!');
+                loadUserData();
+                loadContacts();
+                loadChats();
+            }
+        }
+
+        function changeAvatar() {
+            document.getElementById('avatarInput').click();
+        }
+
+        async function uploadAvatar(file) {
+            if (!file) return;
+            
+            try {
+                const storageRef = storage.ref('avatars/' + currentUser.uid + '.jpg');
+                await storageRef.put(file);
+                const url = await storageRef.getDownloadURL();
+                
+                await db.ref('users/' + currentUser.uid + '/avatar').set(url);
+                showToast('Аватар обновлен!');
+                loadUserData();
+            } catch (error) {
+                showToast('Ошибка загрузки аватара');
+            }
+        }
+
+        function toggleNotifications() {
+            notificationsEnabled = !notificationsEnabled;
+            document.getElementById('notificationsToggle').classList.toggle('active', notificationsEnabled);
+            
+            if (notificationsEnabled) {
+                Notification.requestPermission();
+            }
+            
+            showToast(notificationsEnabled ? 'Уведомления включены' : 'Уведомления выключены');
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundToggle').classList.toggle('active', soundEnabled);
+            showToast(soundEnabled ? 'Звук включен' : 'Звук выключен');
+        }
+
+        function toggleVibration() {
+            vibrationEnabled = !vibrationEnabled;
+            document.getElementById('vibrationToggle').classList.toggle('active', vibrationEnabled);
+            showToast(vibrationEnabled ? 'Вибрация включена' : 'Вибрация выключена');
+        }
+
+        async function logout() {
+            if (confirm('Выйти из аккаунта?')) {
+                await db.ref('users/' + currentUser.uid + '/online').set(false);
+                await auth.signOut();
+            }
+        }
+
+        function showContactInfo() {
+            if (currentChatUser) {
+                showToast('Управление контактом в меню контактов');
+            }
+        }
+
+        function formatTime(timestamp) {
+            if (!timestamp) return '';
+            const date = new Date(timestamp);
+            const hours = date.getHours().toString().padStart(2, '0');
+            const minutes = date.getMinutes().toString().padStart(2, '0');
+            
+            if (date.toDateString() === new Date().toDateString()) {
+                return hours + ':' + minutes;
+            }
+            return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+        }
+
+        function stringToColor(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                hash = str.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            const colors = ['#4fc3f7', '#81c784', '#ffb74d', '#e57373', '#ba68c8', '#4db6ac', '#f06292', '#7986cb'];
+            return colors[Math.abs(hash) % colors.length];
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showToast(message) {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        if ('Notification' in window) {
+            Notification.requestPermission();
+        }
+    </script>
+</body>
+</html>
